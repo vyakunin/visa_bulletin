@@ -1350,6 +1350,12 @@ django_py_test(
     deps = [
         "//lib/business/vqs:accuracy_metrics",
         "//lib/business/vqs:reporting",
+        "//models:bulletin",
+        "//models:visa_cutoff_date",
+        "//models:vqs",
+        "//models/enums:action_type",
+        "//models/enums:country",
+        "//models/enums:visa_category",
     ],
 )
 

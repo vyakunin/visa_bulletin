@@ -126,6 +126,10 @@ py_library(
     visibility = ["//visibility:public"],
     deps = [
         ":accuracy_metrics",
+        "//lib/business/bulletin:eb_series",
+        "//models:bulletin",
+        "//models:vqs",
+        "//models/enums:visa_category",
     ],
 )
 
