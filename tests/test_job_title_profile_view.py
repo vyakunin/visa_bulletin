@@ -227,6 +227,29 @@ class TestJobTitleProfileView(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Software Engineer Test")
 
+    def test_employer_table_dates_each_employer_by_its_latest_filing(self):
+        """The employer table states when each employer last filed, not that it is hiring.
+
+        "Top Employers Hiring <title>" with no dates read as current recruiting for an
+        employer whose only filing was years old (a dissolved company asked to be delisted).
+        """
+        SalaryRecord.objects.filter(case_number__startswith="TEST-JT-").update(
+            case_submitted=date(2020, 10, 22)
+        )
+        SalaryRecord.objects.filter(case_number="TEST-JT-2-SENIOR").update(
+            case_submitted=date(2023, 4, 5)
+        )
+
+        response = Client().get(
+            reverse("job_title_profile", kwargs={"slug": "software-engineer-test"})
+        )
+
+        self.assertContains(response, "Employers That Filed for Software Engineer Test")
+        self.assertContains(response, "Last Filing")
+        self.assertContains(response, "2023-04")
+        self.assertNotContains(response, "2020-10")
+        self.assertNotContains(response, "Hiring")
+
     def test_view_returns_404_for_invalid_slug(self):
         """Test that view returns 404 for invalid slug"""
         client = Client()

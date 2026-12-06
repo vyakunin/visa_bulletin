@@ -249,6 +249,7 @@ def get_job_title_statistics(
             min_salary=Min("wage_annual"),
             max_salary=Max("wage_annual"),
             approval_rate=Count("id", filter=Q(case_status=1)) * 100.0 / Count("id"),
+            last_filing=Max("case_submitted"),
         )
         .order_by("-count")
     )
