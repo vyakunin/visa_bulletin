@@ -179,7 +179,7 @@
                         {% endwith %}
                     {% endwith %}
                 {% endif %}
-                {% include "webapp/includes/stat_card.html" with value=stats.top_employers|length value_class="text-info" label="Top Employers" subtext="Hiring This Role" %}
+                {% include "webapp/includes/stat_card.html" with value=stats.top_employers|length value_class="text-info" label="Employers" subtext="That Filed for This Role" %}
             </div>
             
             <!-- B. Salary Distribution -->
@@ -210,7 +210,7 @@
             {% if stats.top_employers|length > 0 %}
             <div class="card mb-4">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h5 class="mb-0">Top Employers Hiring {{ cluster.canonical_title }}</h5>
+                    <h5 class="mb-0">Employers That Filed for {{ cluster.canonical_title }}</h5>
                     {% if h1b_sponsors_url %}
                     <a href="{{ h1b_sponsors_url }}" class="btn btn-sm btn-outline-primary">
                         Top H-1B sponsors for {{ cluster.canonical_title }} →
@@ -225,9 +225,10 @@
                                     <th data-sort-col="0" data-sort-type="text">Employer</th>
                                     <th class="text-end" data-sort-col="1" data-sort-type="number">Filings</th>
                                     <th class="text-end" data-sort-col="2" data-sort-type="number">Median Salary</th>
-                                    {# Range column hidden on phones: 5 columns force sideways scrolling #}
+                                    {# Range and approval columns hidden on phones: 5+ columns force sideways scrolling #}
                                     <th class="text-end d-none d-md-table-cell" data-sort-col="3" data-sort-type="text">Salary Range</th>
-                                    <th class="text-end" data-sort-col="4" data-sort-type="number">Approval Rate</th>
+                                    <th class="text-end d-none d-md-table-cell" data-sort-col="4" data-sort-type="number">Approval Rate</th>
+                                    <th class="text-end" data-sort-col="5" data-sort-type="text">Last Filing</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -247,11 +248,12 @@
                                     <td class="text-end text-muted d-none d-md-table-cell">
                                         ${{ employer.min_salary|floatformat:0|intcomma }} - ${{ employer.max_salary|floatformat:0|intcomma }}
                                     </td>
-                                    <td class="text-end">{{ employer.approval_rate|floatformat:1 }}%</td>
+                                    <td class="text-end d-none d-md-table-cell">{{ employer.approval_rate|floatformat:1 }}%</td>
+                                    <td class="text-end">{{ employer.last_filing|date:"Y-m"|default:"—" }}</td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-3">No employer data available</td>
+                                    <td colspan="6" class="text-center text-muted py-3">No employer data available</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
