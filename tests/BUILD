@@ -2016,6 +2016,15 @@ pytest_py_test(
     data = ["//scripts:toplevel_python_sources"],
 )
 
+# The monthly pre-drop check of the next-month forecast page: a wrong baseline cell
+# or a forecast behind its bulletin is a finding, a correct page is clean.
+pytest_py_test(
+    name = "test_check_forecast_page",
+    size = "small",
+    srcs = ["test_check_forecast_page.py"],
+    data = ["//scripts:toplevel_python_sources"],
+)
+
 django_py_test(
     name = "test_statement_timeout",
     srcs = ["test_statement_timeout.py"],

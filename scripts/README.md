@@ -1613,6 +1613,21 @@ Exit `0` every path matched `--expect` · `1` a status mismatch · `2` transport
 (ssh/docker/wget never reached a response) — so it drops straight into a deploy gate.
 Tests: `bazel test //tests:test_origin_check`.
 
+**`scripts/check_forecast_page.py`** — the pre-drop correctness check of the
+next-month forecast page (`.claude/rules/seo_publish.md`). Compares every cell
+`/predictions/<month>-<year>/` renders with the newest bulletin's final-action cells
+(a baseline must equal it, a forecast must hold or move forward), flags an 80% range
+more than 700 days past its forecast, and counts the inbound links from `/` (1) and
+the previous month's page (2). Indexing stays with `gsc_inspect_url`.
+
+```bash
+uv run scripts/check_forecast_page.py                      # month = newest bulletin + 1
+uv run scripts/check_forecast_page.py --month january-2027
+```
+
+Exit `0` clean · `1` a finding · `2` transport failure.
+Tests: `bazel test //tests:test_check_forecast_page`.
+
 ---
 
 ## Investigation/Debugging

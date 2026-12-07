@@ -120,7 +120,8 @@ So the work that is NOT automatic, and that this cadence exists to force:
    truth: compare the baseline cells against the published bulletin's own values
    and check each forecast moves forward from its baseline. This is now the
    cadence's main reason to exist, and it is the one class of finding that gets
-   surfaced.
+   surfaced. `uv run scripts/check_forecast_page.py` runs the whole comparison,
+   the 80%-range bound and the inbound-link count in one call (exit 1 = a finding).
 
 **A sitemap entry is a hint; an inbound link from an indexed page is the discovery
 path.** On 2026-08-03 `/predictions/september-2026/` was live, self-canonical, and
