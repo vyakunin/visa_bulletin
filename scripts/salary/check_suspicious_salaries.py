@@ -28,15 +28,12 @@ import argparse
 
 from django.db.models import Count
 
+from lib.business.salary.job_title_stats import MAX_REASONABLE_SALARY, MIN_REASONABLE_SALARY
 from lib.utils.logging_utils import ScriptLogger
 from models.salary import SalaryRecord
 
 # Script usage logging
 script_logger = ScriptLogger(__file__)
-
-# Salary validation bounds (same as job_title_stats.py)
-MIN_REASONABLE_SALARY = 30000  # $30k/year minimum
-MAX_REASONABLE_SALARY = 1000000  # $1M/year maximum
 
 
 def check_suspicious_salaries(verbose: bool = False, job_title: str | None = None):

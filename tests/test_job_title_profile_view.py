@@ -200,6 +200,21 @@ class TestJobTitleProfileView(TestCase):
         self.assertContains(response, "to present")
         self.assertNotContains(response, "Showing all available filings")
 
+    def test_salary_data_note_states_the_floor_the_statistics_apply(self):
+        """The note had said $30,000 after the floor dropped to $15,000, so a page
+        showing a $21k average read as contradicting its own exclusion rule."""
+        from lib.business.salary.job_title_stats import (
+            MAX_REASONABLE_SALARY,
+            MIN_REASONABLE_SALARY,
+        )
+
+        response = Client().get(
+            reverse("job_title_profile", kwargs={"slug": "software-engineer-test"})
+        )
+
+        self.assertContains(response, f"exclude salaries below ${MIN_REASONABLE_SALARY:,}")
+        self.assertContains(response, f"above ${MAX_REASONABLE_SALARY:,}")
+
     def test_slug_generation_uniqueness(self):
         """Test that slug generation creates unique slugs"""
         # Create cluster with same canonical title

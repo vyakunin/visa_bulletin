@@ -15,6 +15,8 @@ from lib.business.salary.h1b_sponsors import role_qualifies, role_sponsor_counts
 from lib.business.salary.job_title_chart_builder import build_job_title_profile_charts
 from lib.business.salary.job_title_stats import (
     INDEXABLE_MIN_FILINGS,
+    MAX_REASONABLE_SALARY,
+    MIN_REASONABLE_SALARY,
     get_job_title_statistics,
     get_related_job_titles,
 )
@@ -234,6 +236,8 @@ def job_title_profile_view(request, slug: str):
         # cover). Dropping this suppresses nothing — see employer_stats.py.
         "thin_page": thin_page,
         "demographic_pay": demographic_pay,
+        "min_reasonable_salary": MIN_REASONABLE_SALARY,
+        "max_reasonable_salary": MAX_REASONABLE_SALARY,
     }
 
     return render(request, "webapp/job_title_profile.html", context)

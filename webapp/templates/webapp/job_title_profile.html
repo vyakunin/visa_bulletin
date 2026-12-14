@@ -560,7 +560,7 @@
                 Data shown for {% if stats.auto_expanded %}fiscal years {{ stats.start_year }}–{{ stats.end_year }}{% else %}fiscal years {{ start_year }} to present{% endif %}. 
                 Last updated: {{ cluster.updated_at|date:"F j, Y" }}
                 <br><br>
-                <strong>Note on Salary Data:</strong> For data quality, we exclude salaries below $30,000 (likely data entry errors) and above $1,000,000 (lacking automated validation for ultra-high compensation packages). This may affect statistics for some executive and specialized positions.
+                <strong>Note on Salary Data:</strong> For data quality, we exclude salaries below ${{ min_reasonable_salary|intcomma }} (likely data entry errors) and above ${{ max_reasonable_salary|intcomma }} (lacking automated validation for ultra-high compensation packages). This may affect statistics for some executive and specialized positions.
             </div>
 
             {% comment %}Affiliate slot (relocation/banking context). Renders nothing unless the

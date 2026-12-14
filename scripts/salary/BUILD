@@ -12,6 +12,7 @@ py_binary(
     main = "check_suspicious_salaries.py",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/business/salary:job_title_stats",
         "//lib/utils:logging_utils",
         "//models:salary",
         "//django_config:settings",
