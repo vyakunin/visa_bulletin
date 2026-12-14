@@ -671,9 +671,11 @@ def salary_search_view(request):
 
     # Build and apply filters FIRST (before expensive exclude)
     # This reduces the dataset size before the expensive exclude operation
+    # A query too short for the trigram index filters nothing (apply_text_search_filter),
+    # so it must not turn the request into a match-set aggregate over the whole table.
     has_filters = any(
         [
-            query,
+            is_trigram_search(query),
             employer_filter,
             employer_slug_filter,
             state_filter,
@@ -814,7 +816,7 @@ def salary_search_view(request):
         cache_key = _count_stats_cache_key(
             "salary_search",
             [
-                query,
+                query if is_trigram_search(query) else "",
                 # Use slug when present so a slug-based search and a free-text
                 # search that resolves to the same name don't share a cache
                 # entry (different SQL paths, different perf profile).

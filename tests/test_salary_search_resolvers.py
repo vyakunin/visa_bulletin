@@ -277,6 +277,20 @@ class SalarySearchViewResolverTest(TestCase):
         self.assertTrue(any("_fenced" in sql for sql in aggregates), aggregates)
         self.assertEqual(response.context["total_results"], 120)
 
+    def test_a_query_too_short_to_filter_skips_the_match_set_aggregate(self):
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(reverse("salary_search"), {"q": "s", "page": 2})
+        self.assertEqual(response.status_code, 200)
+        sql = " ".join(q["sql"] for q in ctx.captured_queries)
+        self.assertNotIn("SET LOCAL", sql)
+        self.assertEqual(response.context["total_results"], 140)
+        self.assertEqual(len(response.context["records"]), 50)
+
+    def test_a_three_character_query_still_filters(self):
+        response = self.client.get(reverse("salary_search"), {"q": "acc"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_results"], 20)
+
     def test_result_rows_load_case_submitted_in_the_page_query(self):
         with CaptureQueriesContext(connection) as ctx:
             self.client.get(reverse("salary_search"), {"q": "engineer"})
