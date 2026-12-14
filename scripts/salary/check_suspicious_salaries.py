@@ -28,7 +28,10 @@ import argparse
 
 from django.db.models import Count
 
-from lib.business.salary.job_title_stats import MAX_REASONABLE_SALARY, MIN_REASONABLE_SALARY
+from lib.business.salary.job_title_stats import (
+    MAX_REASONABLE_SALARY,
+    MIN_REASONABLE_SALARY,
+)
 from lib.utils.logging_utils import ScriptLogger
 from models.salary import SalaryRecord
 
