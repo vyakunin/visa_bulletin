@@ -1467,6 +1467,15 @@ bazel run //scripts/salary:update_wage_thresholds
 
 ## Performance Benchmarking
 
+**`scripts/salaries_slow_log.py`** - Rank and classify prod's `/salaries/` SLOW REQUEST lines
+
+Reads `vb_web`'s log over ssh (or stdin), counts lines over 3s and over the threshold, and splits the slow ones into `short_q` / `deep_page` / `column_only` / `employer` / `other` by URL shape. It touches no database.
+```bash
+uv run scripts/salaries_slow_log.py                              # last 24h from prod
+uv run scripts/salaries_slow_log.py --since-log 2026-12-14T11:45  # lines at/after a log-local time
+```
+`vb_web` logs to json-file at 10 MB × 3, so under crawl load "24h" holds about 80 minutes. Read the printed `span` before comparing against a 24h baseline.
+
 **`scripts/benchmark_db_ingest.py`** - Benchmark database ingestion performance
 ```bash
 bazel run //scripts:benchmark_db_ingest
