@@ -18,8 +18,10 @@ WHAT IT DOES
   1. Derives the top-N surfaces BY TRAFFIC from the full GoatCounter export
      (100% path coverage — never the top-100 `/stats/hits` cap, see
      `~/.claude/rules/complete_data_queries.md`), and picks each surface's
-     single most-viewed real path. Self-maintaining: as traffic shifts, the
-     sweep follows it. `--urls` overrides for ad-hoc runs.
+     most-viewed path that serves ads: not in the ads-off split test, and not a
+     thin profile (its live body carries `data-vb-thin`, which withholds the whole
+     ad stack). Self-maintaining: as traffic shifts, the sweep follows it.
+     `--urls` overrides for ad-hoc runs.
   2. Captures each surface at DESKTOP (1440x900 — the width where the overflow
      bug bites; 1920 hides it) and MOBILE (390x844 iPhone-class, real mobile UA
      + touch emulation, because ads serve differently by UA and the anchor unit
@@ -172,6 +174,7 @@ import json
 import re
 import shutil
 import sys
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple
@@ -716,7 +719,7 @@ async def _load_csv() -> Path | None:
         return await dcs._gc_export_full_csv(client)
 
 
-def _derive_top_surfaces(n: int) -> list[tuple[str, str]]:
+def _derive_top_surfaces(n: int, base: str = BASE) -> list[tuple[str, str]]:
     """[(surface, url_path)] for the top-n surfaces by 7d pageviews.
 
     Full export coverage — a top-100 query would silently drop the profile long
@@ -737,7 +740,8 @@ def _derive_top_surfaces(n: int) -> list[tuple[str, str]]:
         if surf in SKIP_SURFACES:
             continue
         by_surface.setdefault(surf, {})[path] = hits
-    return _pick_surface_paths(by_surface, n)
+    return _pick_surface_paths(by_surface, n,
+                               is_thin=lambda path: _page_is_thin(path, base))
 
 
 def _ads_test():
@@ -761,22 +765,67 @@ def _in_ads_off_arm(path: str) -> bool:
     return False
 
 
-def _pick_surface_paths(by_surface: dict[str, dict[str, int]], n: int) -> list[tuple[str, str]]:
+# A thin profile carries `data-vb-thin` on <body>, and the ad partial withholds the whole
+# ad stack there (lib/business/salary/employer_stats.py). Only profile pages can be thin.
+_THIN_CAPABLE_PREFIXES = ("/employer/", "/job-title/")
+THIN_BODY_MARK = 'data-vb-thin="1"'
+# How many of a surface's busiest pages to fetch before giving the surface up.
+MAX_THIN_CHECKS_PER_SURFACE = 10
+
+
+def _may_be_thin(path: str) -> bool:
+    bare = path.split("?", 1)[0].rstrip("/")
+    return bare.startswith(_THIN_CAPABLE_PREFIXES) and bare.count("/") == 2
+
+
+def _page_is_thin(path: str, base: str = BASE) -> bool:
+    """True when the live page marks itself thin, so it renders no ads.
+
+    A fetch that fails counts as not thin: the capture then shows what the page is.
+    """
+    import httpx
+    smoke = _smoke_secret()
+    headers = {"x-vb-smoke": smoke} if smoke else {}
+    try:
+        r = httpx.get(f"{base}{path}", headers=headers, timeout=60, follow_redirects=True)
+    except httpx.HTTPError:
+        return False
+    return THIN_BODY_MARK in r.text
+
+
+def _pick_surface_paths(by_surface: dict[str, dict[str, int]], n: int,
+                        is_thin: Callable[[str], bool]) -> list[tuple[str, str]]:
     """[(surface, path)] for the n busiest surfaces, each at its most-viewed ad-bearing path.
 
-    An off-arm page renders no ad stack, so sweeping it reports a clean row that measured
-    nothing; a surface with no ad-bearing path is skipped and the next one takes its place.
+    An off-arm page and a thin profile both render no ad stack, so sweeping one reports a
+    clean row that measured nothing; a surface with no ad-bearing path is skipped and the
+    next one takes its place.
     """
     ranked = sorted(by_surface.items(), key=lambda kv: -sum(kv[1].values()))
     out: list[tuple[str, str]] = []
     for surf, paths in ranked:
-        serving = {p: h for p, h in paths.items() if not _in_ads_off_arm(p)}
-        if not serving:
+        serving = sorted((p for p in paths if not _in_ads_off_arm(p)),
+                         key=lambda p: -paths[p])
+        picked = _first_ad_bearing(serving, is_thin)
+        if picked is None:
             continue
-        out.append((surf, max(serving.items(), key=lambda kv: kv[1])[0]))
+        out.append((surf, picked))
         if len(out) == n:
             break
     return out
+
+
+def _first_ad_bearing(paths: list[str], is_thin: Callable[[str], bool]) -> str | None:
+    checks = 0
+    for path in paths:
+        if not _may_be_thin(path):
+            return path
+        if checks == MAX_THIN_CHECKS_PER_SURFACE:
+            return None
+        checks += 1
+        if not is_thin(path):
+            return path
+    return None
 
 
 def _runs_to_prune(run_dirs: list[Path], keep: int) -> list[Path]:
@@ -1196,7 +1245,7 @@ def main() -> int:
             surfaces.append((label or _gc_machinery()._bucket_path(path), path))
     else:
         print("Deriving top surfaces from the full GoatCounter export (100% coverage)...")
-        surfaces = _derive_top_surfaces(args.surfaces)
+        surfaces = _derive_top_surfaces(args.surfaces, args.base)
     if not surfaces:
         print("ERROR: no surfaces resolved (GC export unavailable?)", file=sys.stderr)
         return 2

@@ -432,9 +432,14 @@ def test_no_anchor_is_never_a_defect():
 # salaries row (/salaries/) were both off-arm, so 4 of 10 shots measured no ad at all
 # and read as clean. Fixture slugs: acme-a hashes ON, acme-b hashes OFF (test_ads_test).
 
+def _never_thin(path):
+    return False
+
+
 def test_a_surface_is_swept_at_its_busiest_ad_bearing_page():
     picked = sweep._pick_surface_paths(
-        {"employer_profile": {"/employer/acme-b/": 900, "/employer/acme-a/": 100}}, n=5)
+        {"employer_profile": {"/employer/acme-b/": 900, "/employer/acme-a/": 100}}, n=5,
+        is_thin=_never_thin)
     assert picked == [("employer_profile", "/employer/acme-a/")]
 
 
@@ -443,15 +448,51 @@ def test_a_surface_with_only_off_arm_pages_yields_its_place():
         {"salaries": {"/salaries/": 5000},
          "dashboard": {"/": 3000},
          "faq": {"/faq/": 10}},
-        n=2)
+        n=2, is_thin=_never_thin)
     assert picked == [("dashboard", "/"), ("faq", "/faq/")]
 
 
 def test_salary_pages_outside_the_test_still_count_as_ad_bearing():
     """Only /salaries/ itself is in the off arm; its role, employer and state pages are not."""
     picked = sweep._pick_surface_paths(
-        {"salaries": {"/salaries/": 5000, "/salaries/by-state/ca/": 40}}, n=1)
+        {"salaries": {"/salaries/": 5000, "/salaries/by-state/ca/": 40}}, n=1,
+        is_thin=_never_thin)
     assert picked == [("salaries", "/salaries/by-state/ca/")]
+
+
+# 2026-12-21: the employer row was /employer/d4u-usa-consulting-llc-1/, a 3-filing
+# profile whose body carries data-vb-thin, so the ad partial withheld every ad and the
+# row read clean with zero ad units on both devices.
+
+def test_a_thin_profile_yields_to_the_next_busiest_page_of_its_surface():
+    picked = sweep._pick_surface_paths(
+        {"employer_profile": {"/employer/acme-a/": 900, "/employer/acme-c/": 100}}, n=5,
+        is_thin=lambda path: path == "/employer/acme-a/")
+    assert picked == [("employer_profile", "/employer/acme-c/")]
+
+
+def test_pages_that_cannot_be_thin_are_not_fetched():
+    def explode(path):
+        raise AssertionError(f"fetched {path}")
+    picked = sweep._pick_surface_paths(
+        {"dashboard": {"/": 3000}, "salaries": {"/salaries/by-state/ca/": 40},
+         "employer_index": {"/employers/": 30}},
+        n=3, is_thin=explode)
+    assert picked == [("dashboard", "/"), ("salaries", "/salaries/by-state/ca/"),
+                      ("employer_index", "/employers/")]
+
+
+def test_a_surface_whose_busiest_profiles_are_all_thin_gives_up_its_place():
+    paths = {f"/job-title/t{i}/": 1000 - i for i in range(sweep.MAX_THIN_CHECKS_PER_SURFACE + 1)}
+    fetched = []
+
+    def thin(path):
+        fetched.append(path)
+        return True
+    picked = sweep._pick_surface_paths({"job_title_profile": paths, "dashboard": {"/": 1}},
+                                       n=1, is_thin=thin)
+    assert picked == [("dashboard", "/")]
+    assert len(fetched) == sweep.MAX_THIN_CHECKS_PER_SURFACE
 
 
 def test_the_employers_directory_hub_is_not_an_employer_profile():
