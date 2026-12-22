@@ -451,7 +451,7 @@ The weekly visa-bulletin + salary refresh is a heavy job (millions of rows, inde
 
 > The concrete staging/cutover mechanics — exact host moves, volume paths, and DR — live in the private ops repo, not in this public repository.
 
-**Bulletin refresh** is light (one HTML fetch + ~1 row insert) but no longer runs *from* prod. `travel.state.gov` sits behind Akamai Bot Manager and `vb_web` has no browser, so the old hourly prod cron 403'd on discover for every run — and did so **silently**, exiting 0 with "No pending bulletins to ingest" (a green-looking no-op that ingested nothing). It was **retired 2026-07-16**; do not re-add it.
+**Bulletin refresh** is light (one HTML fetch + ~1 row insert) but no longer runs *from* prod. `travel.state.gov` sits behind a bot wall (Cloudflare managed challenge) and `vb_web` has no browser, so the old hourly prod cron 403'd on discover for every run — and did so **silently**, exiting 0 with "No pending bulletins to ingest" (a green-looking no-op that ingested nothing). It was **retired 2026-07-16**; do not re-add it.
 
 Ingest is now the **minipc → prod bridge**, `scripts/sync_bulletin_to_prod.sh`, cronned on the **minipc**: it browser-fetches via the debug Chrome on `:9222`, streams the HTML into `vb_web`, and runs the unchanged `scripts.cron.refresh_bulletin` there with `BULLETIN_HTML_CACHE_DIR` set, so parse/load/predict still happen prod-side. Idempotent (dedup by `DataSource`).
 
@@ -465,7 +465,7 @@ Ingest is now the **minipc → prod bridge**, `scripts/sync_bulletin_to_prod.sh`
 **Wedged debug Chrome (self-healing):** Chrome can wedge while still looking alive —
 `/json/version` answers, the CDP websocket connects, and then `connect_over_cdp` hangs
 to its 180s timeout. A naive "is :9222 up?" check passes throughout, so this reads as
-the Akamai wall failing.
+the bot wall failing.
 
 **One hung target is enough**, because `connect_over_cdp` attaches to *every* target.
 So the signature does NOT mean the browser is unusable — it means at least one target
@@ -494,7 +494,7 @@ Diagnose by hand with `cdp_tabs.py reap --dry-run` (or a per-target `Runtime.eva
 probe): if some targets answer, the wall is not the problem and neither is the browser
 as a whole. Pinned by `//tests:test_bulletin_sync_alerting`.
 
-**Monitoring:** the bridge is the only bulletin ingest path and self-alerts to the visa_bulletin bot via `notify_chat` — a fetch-failure *streak* (single misses are transient: the Akamai challenge fails ~1 run in 6 and the next recovers), an immediate alert on never-transient breaks (refresh non-zero, discovered-but-unignested, stream-to-vb_web failure), and an `inject` when a new bulletin lands. Its one structural blind spot — the cron never firing at all — is backstopped by the daily_checkup MCP, which grades the age of `~/.local/state/visa_bulletin/last_success`. `//tests:test_bulletin_sync_alerting` pins that state-file contract; the prod-side `logs/cron/bulletin_refresh.log` is frozen by design and its staleness is **not** an ingest failure.
+**Monitoring:** the bridge is the only bulletin ingest path and self-alerts to the visa_bulletin bot via `notify_chat` — a fetch-failure *streak* (single misses are transient: the challenge sometimes does not settle and the next run recovers), an immediate alert on never-transient breaks (refresh non-zero, discovered-but-unignested, stream-to-vb_web failure), and an `inject` when a new bulletin lands. Its one structural blind spot — the cron never firing at all — is backstopped by the daily_checkup MCP, which grades the age of `~/.local/state/visa_bulletin/last_success`. `//tests:test_bulletin_sync_alerting` pins that state-file contract; the prod-side `logs/cron/bulletin_refresh.log` is frozen by design and its staleness is **not** an ingest failure.
 
 ## Docker Image Strategy
 

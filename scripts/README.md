@@ -303,18 +303,18 @@ These scripts have been deleted and their functionality is available via flags i
 
 ## Data Ingestion
 
-### Bulletin fetch — Akamai wall bypass (minipc browser → prod)
+### Bulletin fetch — bot-wall bypass (minipc browser → prod)
 
-travel.state.gov sits behind Akamai Bot Manager: plain `requests`, browser-UA `curl`,
-and `curl_cffi` Chrome-impersonation all get **403** (JS/sensor challenge). Only a real
-browser passes, so the fetch runs on the **minipc debug Chrome** (CDP `:9222`) and the
+travel.state.gov sits behind a Cloudflare managed challenge: non-browser clients get
+**403** with `<title>Just a moment...</title>`. Only a real browser passes, so the fetch runs on the **minipc debug Chrome** (CDP `:9222`) and the
 HTML is fed to the prod ingest via `BULLETIN_HTML_CACHE_DIR` (both `fetch_page` and
 `base.download` prefer a cached file — a no-op when the env var is unset).
 
 **`scripts/fetch_bulletin_via_browser.py`** (minipc only) — drives the debug Chrome to
-download the index + requested month pages into a cache dir. The Akamai flow needs a
-fresh `_abck` cookie, so the pattern is `clear cookies → navigate → wait → reload →
-read` (goto/reload raising on the redirect churn is expected). Exit 2 if the wall isn't
+download the index + requested month pages into a cache dir. The challenge
+never clears in a tab with automation attached, so each run loads the index in a plain
+tab first (DevTools HTTP `/json/new`, nothing attached); that leaves a `cf_clearance`
+cookie, and Playwright attaches after it. Never clear cookies there. Exit 2 if the wall isn't
 passed / CDP is down.
 ```bash
 uv run --with playwright --with python-dateutil \

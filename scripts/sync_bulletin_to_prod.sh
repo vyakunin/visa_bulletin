@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Minipc -> prod bulletin ingest bridge (Akamai wall bypass). THE bulletin ingest path.
+# Minipc -> prod bulletin ingest bridge (Cloudflare wall bypass). THE bulletin ingest path.
 #
-# travel.state.gov is behind Akamai; the prod box (vb_web, no browser) cannot fetch
+# travel.state.gov is behind a bot wall; the prod box (vb_web, no browser) cannot fetch
 # it — the old prod-side hourly `refresh_bulletin` cron 403'd on every run and was
 # retired 2026-07-16. The minipc debug Chrome passes the wall. This script runs on
 # the MINIPC:
@@ -10,7 +10,7 @@
 #   2. Stream the cache into the prod vb_web container (tar over ssh; no scp of repo).
 #   3. Run scripts.cron.refresh_bulletin in vb_web with BULLETIN_HTML_CACHE_DIR pointed
 #      at the streamed cache, so discover/download read the browser-fetched HTML instead
-#      of hitting Akamai. Parse/load/predict run prod-side, unchanged, and dedup makes
+#      of hitting the wall. Parse/load/predict run prod-side, unchanged, and dedup makes
 #      already-ingested months a no-op.
 #
 # Idempotent: safe to run repeatedly (dedup by DataSource). Requires: debug Chrome on
@@ -21,7 +21,7 @@
 #
 # ALERTING (this is the only thing watching bulletin ingest — see
 # ~/.claude/rules/monitoring_means_realtime_alerts.md):
-#   * A SINGLE failed run is normal — the Akamai challenge intermittently doesn't
+#   * A SINGLE failed run is normal — the challenge intermittently doesn't
 #     settle (~1 in 6 observed) and the next run recovers. So failures alert only
 #     after ALERT_AFTER consecutive misses (default 3 = 90min at */30), via
 #     notify_chat inject -> the agent investigates.
@@ -66,7 +66,7 @@ MONTHS_ARG=()
 [ "${1:-}" = "--months" ] && MONTHS_ARG=(--months "$2")
 # Mirrors fetch_bulletin_via_browser.py --cdp. Set BULLETIN_FETCH_CDP to point at a
 # different (or deliberately dead) CDP endpoint — the latter is how the alert path
-# gets exercised without waiting for a real Akamai miss.
+# gets exercised without waiting for a real wall miss.
 CDP_ARG=()
 [ -n "${BULLETIN_FETCH_CDP:-}" ] && CDP_ARG=(--cdp "$BULLETIN_FETCH_CDP")
 # Cutover interlock. visa_bulletin_platform/hosting/cutover.sh resyncs the prod DB from
@@ -138,7 +138,7 @@ fail_fetch() {
     local last_ok
     last_ok="$(cat "$LAST_SUCCESS_FILE" 2>/dev/null || echo 'never')"
     alert inject "bulletin-sync:fetch-fail" 60 \
-      "🚨 Bulletin ingest bridge failing: ${streak} consecutive fetch failures (last success: ${last_ok}). travel.state.gov Akamai wall not passed, or the debug Chrome on :9222 is down. The prod-side cron is retired, so this is the ONLY bulletin ingest path — the next bulletin would be missed. Check: systemctl --user status debug_chrome_cdp.service; tail -40 ${REPO}/logs/sync_bulletin_to_prod.log; then run ${REPO}/scripts/sync_bulletin_to_prod.sh by hand. Detail: ${detail}"
+      "🚨 Bulletin ingest bridge failing: ${streak} consecutive fetch failures (last success: ${last_ok}). travel.state.gov bot wall not passed, or the debug Chrome on :9222 is down. The prod-side cron is retired, so this is the ONLY bulletin ingest path — the next bulletin would be missed. Check: systemctl --user status debug_chrome_cdp.service; tail -40 ${REPO}/logs/sync_bulletin_to_prod.log; then run ${REPO}/scripts/sync_bulletin_to_prod.sh by hand. Detail: ${detail}"
   fi
   exit 2
 }
@@ -287,7 +287,7 @@ if [ "$REFRESH_RC" -ne 0 ]; then
     exit 0
   fi
   alert inject "bulletin-sync:refresh-fail" 60 \
-    "🚨 Bulletin bridge: browser fetch passed the wall but prod-side refresh_bulletin exited ${REFRESH_RC}. Ingest is broken (parser/DB, not Akamai). Tail: $(echo "$REFRESH_OUT" | tail -5 | tr '\n' ' ')"
+    "🚨 Bulletin bridge: browser fetch passed the wall but prod-side refresh_bulletin exited ${REFRESH_RC}. Ingest is broken (parser/DB, not the wall). Tail: $(echo "$REFRESH_OUT" | tail -5 | tr '\n' ' ')"
   exit 3
 fi
 

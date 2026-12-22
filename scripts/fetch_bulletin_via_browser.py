@@ -1,21 +1,16 @@
 #!/usr/bin/env python3
-"""Fetch Visa Bulletin HTML through the minipc debug Chrome (Akamai-wall bypass).
+"""Fetch Visa Bulletin HTML through the minipc debug Chrome (bot-wall bypass).
 
-travel.state.gov sits behind Akamai Bot Manager: plain requests, browser-UA curl,
-and curl_cffi Chrome-impersonation all get 403 (a JS/sensor challenge, not just a
-TLS-fingerprint check). The only client that passes is a real browser executing the
-challenge JS. The minipc runs a headed debug Chrome on CDP :9222 (see
-~/.claude/rules/browser.md § CDP-over-HTTP); this script drives it via Playwright to
-download the bulletin index + requested month pages, saving them into a cache dir
-that the prod ingest reads via BULLETIN_HTML_CACHE_DIR (base.download / fetch_page
-prefer a cached file over the network). See scripts/README.md and
-scripts/sync_bulletin_to_prod.sh for the minipc->prod bridge.
+travel.state.gov sits behind a Cloudflare managed challenge that 403s every non-browser
+client. The minipc runs a headed debug Chrome on CDP :9222; this script downloads the
+bulletin index + requested month pages through it into a cache dir that the prod ingest
+reads via BULLETIN_HTML_CACHE_DIR (base.download / fetch_page prefer a cached file over
+the network). See scripts/README.md and scripts/sync_bulletin_to_prod.sh for the
+minipc->prod bridge.
 
-The Akamai flow: a fresh browser with no _abck cookie solves the JS challenge and
-gets a valid cookie; a STALE _abck triggers an ERR_TOO_MANY_REDIRECTS loop. So the
-robust pattern is: clear cookies -> navigate (may raise) -> wait -> reload (may
-raise) -> read content. goto/reload raising on the redirect churn is expected; the
-page content settles and page.content() returns the real HTML.
+The challenge never clears in a tab with automation attached, and clears by itself
+within seconds in a plain one. So each run first loads the index in a plain tab, which
+leaves a cf_clearance cookie in the profile, and only then attaches Playwright.
 
 Inputs:
   --cache-dir DIR   Where to write fetched HTML (default: /tmp/bulletin_html_cache).
@@ -43,8 +38,11 @@ import json
 import logging
 import re
 import sys
+import time
+import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 
 from dateutil.relativedelta import relativedelta
 
@@ -70,30 +68,64 @@ BULLETIN_URL_TMPL = (
 )
 LINK_RE = re.compile(r"visa-bulletin-for-([a-z]+)-(\d{4})\.html", re.IGNORECASE)
 
-# Cookie domains cleared before a fetch to shed a poisoned Akamai _abck. Scoped on
-# purpose — see the clear_cookies() call site.
-AKAMAI_COOKIE_DOMAINS = ("travel.state.gov", ".travel.state.gov")
+INDEX_TITLE = "visa bulletin"
+CHALLENGE_TITLE_RE = re.compile(r"<title>\s*Just a moment", re.IGNORECASE)
+CLEARANCE_TIMEOUT_S = 30
+
+
+def _cdp_http(url: str, method: str = "GET") -> str:
+    with urllib.request.urlopen(urllib.request.Request(url, method=method), timeout=10) as r:
+        return r.read().decode("utf-8")
+
+
+def _earn_clearance(cdp: str) -> bool:
+    """Load the index in a plain tab until the challenge clears; True once it has.
+
+    Must finish before anything attaches to the browser: an attached client keeps the
+    challenge from clearing.
+    """
+    try:
+        tab = json.loads(_cdp_http(f"{cdp}/json/new?{quote(INDEX_URL, safe='')}", method="PUT"))["id"]
+    except OSError as e:
+        logger.warning("Plain tab not opened: %s", e)
+        return False
+    try:
+        for _ in range(CLEARANCE_TIMEOUT_S):
+            titles = {t["id"]: t["title"] for t in json.loads(_cdp_http(f"{cdp}/json/list"))}
+            if INDEX_TITLE in titles.get(tab, "").lower():
+                return True
+            time.sleep(1)
+        logger.warning("Challenge did not clear in a plain tab within %ds", CLEARANCE_TIMEOUT_S)
+        return False
+    finally:
+        _cdp_http(f"{cdp}/json/close/{tab}")
+
+
+def _is_content(html: str) -> bool:
+    """A page of the site, not a challenge shell (which echoes the requested URL)."""
+    if CHALLENGE_TITLE_RE.search(html):
+        return False
+    return "visa-bulletin-for-" in html or len(html) > 50_000
 
 
 def _fetch_via_browser(page, url: str, settle_ms: int = 7000) -> str:
-    """Fetch one URL through the connected browser, surviving the Akamai redirect churn."""
+    """Fetch one URL through the connected browser, reloading while it is not content."""
     for attempt in (1, 2):
         try:
             page.goto(url, wait_until="domcontentloaded", timeout=45000)
-        except Exception as e:  # ERR_TOO_MANY_REDIRECTS while the challenge settles
+        except Exception as e:
             logger.info("goto churn (attempt %d) on %s: %s", attempt, url, type(e).__name__)
         page.wait_for_timeout(settle_ms)
         html = page.content()
-        if "visa-bulletin-for-" in html or len(html) > 50_000:
+        if _is_content(html):
             return html
-        # First hit may still be the challenge shell; reload uses the fresh cookie.
         try:
             page.reload(wait_until="domcontentloaded", timeout=45000)
         except Exception as e:
             logger.info("reload churn on %s: %s", url, type(e).__name__)
         page.wait_for_timeout(settle_ms // 2)
         html = page.content()
-        if "visa-bulletin-for-" in html or len(html) > 50_000:
+        if _is_content(html):
             return html
     return html
 
@@ -147,20 +179,20 @@ def main() -> int:
     summary = {"index_ok": False, "months_requested": months,
                "months_available": [], "months_fetched": []}
 
+    _earn_clearance(args.cdp)
     with sync_playwright() as p:
         browser = p.chromium.connect_over_cdp(args.cdp)
         ctx = browser.contexts[0]
-        # Drop any poisoned Akamai _abck to avoid the redirect loop. MUST stay scoped to
-        # travel.state.gov: this is the SHARED debug Chrome profile, so an unscoped
-        # clear_cookies() signs the box out of Google/Reddit/AdSense/LinkedIn (mcps.md).
-        for domain in AKAMAI_COOKIE_DOMAINS:
-            ctx.clear_cookies(domain=domain)
         page = ctx.new_page()
         try:
             index_html = _fetch_via_browser(page, INDEX_URL)
             links = {m.group(0).lower() for m in LINK_RE.finditer(index_html)}
             if not links:
-                logger.error("Index fetch did not yield bulletin links (wall not passed). len=%d", len(index_html))
+                title = re.search(r"<title>(.*?)</title>", index_html, re.DOTALL)
+                logger.error(
+                    "Index fetch did not yield bulletin links (wall not passed). len=%d title=%r",
+                    len(index_html), title.group(1).strip() if title else None,
+                )
                 return 2
             (cache / "visa-bulletin.html").write_text(index_html, encoding="utf-8")
             summary["index_ok"] = True
@@ -176,7 +208,7 @@ def main() -> int:
                 summary["months_available"].append(ym)
                 html = _fetch_via_browser(page, _bulletin_url_for(ym))
                 # A real bulletin page is large and contains the cutoff tables.
-                if len(html) < 50_000:
+                if not _is_content(html) or len(html) < 50_000:
                     logger.warning("%s page looks like a challenge shell (len=%d) — not saving", ym, len(html))
                     continue
                 (cache / link_name).write_text(html, encoding="utf-8")

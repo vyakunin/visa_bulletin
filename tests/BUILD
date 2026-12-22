@@ -257,6 +257,19 @@ pytest_py_test(
 )
 
 pytest_py_test(
+    name = "test_fetch_bulletin_wall",
+    size = "small",
+    srcs = ["test_fetch_bulletin_wall.py"],
+    data = [
+        "//scripts:fetch_bulletin_via_browser.py",
+    ],
+    deps = [
+        "//lib/business/bulletin:release_bracket",
+        requirement("python-dateutil"),
+    ],
+)
+
+pytest_py_test(
     name = "test_bulletin_html_cache",
     size = "small",
     srcs = ["test_bulletin_html_cache.py"],

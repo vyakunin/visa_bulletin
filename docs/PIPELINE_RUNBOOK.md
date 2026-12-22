@@ -443,7 +443,7 @@ When fixing data ingestion, processing, or database issues, update the correspon
 3. `scripts/sync_bulletin_to_prod.sh` — the minipc→prod bulletin ingest bridge
    (cronned on the minipc; the prod-side hourly cron and its
    `deployment/cron/setup-ingest-cron.sh` installer were retired 2026-07-16 —
-   travel.state.gov's Akamai wall 403'd every prod-side run)
+   travel.state.gov's bot wall 403'd every prod-side run)
 
 **What to check/update in each:**
 - Environment variables needed for fix

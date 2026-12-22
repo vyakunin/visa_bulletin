@@ -41,7 +41,7 @@ def bulletin_cache_file(url: str) -> Path | None:
 
     When ``BULLETIN_HTML_CACHE_DIR`` is set and it contains a file whose name equals
     the URL path's basename, that file is used instead of a network fetch. This is how
-    browser-fetched travel.state.gov pages (Akamai wall bypass — see
+    browser-fetched travel.state.gov pages (bot-wall bypass — see
     ``scripts/fetch_bulletin_via_browser.py``) are fed to the prod ingest, which has no
     browser. A pure no-op when the env var is unset, so existing flows are untouched.
     """

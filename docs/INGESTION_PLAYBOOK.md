@@ -46,7 +46,7 @@ This playbook covers the complete ingestion workflow, from initial setup through
 
 **Monitoring a prod data refresh / bulletin ingest:**
 ```bash
-# Bulletin ingest runs on the MINIPC (browser bridge past the Akamai wall), not prod.
+# Bulletin ingest runs on the MINIPC (browser bridge past the bot wall), not prod.
 # The prod-side logs/cron/bulletin_refresh.log is FROZEN — its cron was retired
 # 2026-07-16 after 403ing on every run; don't read its staleness as a failure.
 tail -f ~/cursor_projects/visa_bulletin/logs/sync_bulletin_to_prod.log

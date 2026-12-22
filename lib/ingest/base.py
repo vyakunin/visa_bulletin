@@ -233,7 +233,7 @@ class DataSourcePlugin(ABC):
                         f"Local file not found for URL: {source.url} (path: {path_from_url})"
                     )
 
-        # Prefer a browser-fetched cached copy when present (Akamai-walled sources
+        # Prefer a browser-fetched cached copy when present (bot-walled sources
         # like travel.state.gov that the prod box cannot fetch directly — the minipc
         # browser drops the HTML into BULLETIN_HTML_CACHE_DIR). No-op when unset.
         from lib.utils.http_utils import bulletin_cache_file
