@@ -2965,3 +2965,39 @@ dotted projection still plots the roll-forward trajectory.
 
 ### Pending Planning Review
 Awaiting planning session to interpret results, update hypotheses, and re-prioritize next steps.
+
+---
+
+## 34. A 31-Sample Regime Stratum Set a Two-Year "80% Range" (December 2026)
+
+### Motivation
+Interval calibration (§28, §32). The February 2027 page rendered EB-2 India as
+"March 1, 2014 — 80% range: Mar 1, 2014 – Apr 30, 2016". Ruling D4a (2026-12-23):
+raise the minimum to 40 and republish.
+
+### What Was Implemented
+| Change | Files | Description |
+|--------|-------|-------------|
+| `MIN_ERRORS_FOR_REGIME_STRATUM = 40` (was 20) | `lib/business/vqs/calibration.py` | A (series, horizon, regime) stratum with fewer than 40 signed errors pools the series' regimes |
+| Post coverage figure | `lib/business/blog/bulletin_narrator.py` | Counts Final Action rows of `PRIORITY_SERIES` only, the set the post says it scores (ruling D5a) |
+| Tests | `tests/test_calibration_cache.py`, `tests/test_bulletin_narrator.py` | 31-sample stratum is pooled, 40-sample stratum is used alone; unscored series are left out of the coverage, all eight scored ones are counted |
+
+### Results (Facts)
+EB-2 India final_action, h=1, regime `recovering`: 31 errors, 90th percentile +791 d.
+
+Counterfactual, 704 graded h=1 final_action rows with prediction_date ≥ 2025-06-01
+(`scripts/vqs/run_in_stg.sh -m scripts.oneoff.compare_regime_stratum_minimum --since 2025-06-01 --minimums 20 40`):
+
+| Minimum | Coverage | Below | Above | Width median | Width p90 | Width max |
+|---|---|---|---|---|---|---|
+| 20 | 76.3% (537/704) | 2.0% | 21.7% | 90 d | 182 d | 1644 d |
+| 40 | 76.7% (540/704) | 2.0% | 21.3% | 90 d | 182 d | 1644 d |
+
+January 2027 post coverage: 64 of 79 over every series with a range, 3 of 8 over
+the scored series.
+
+### Current Status
+Enabled.
+
+### Pending Planning Review
+Awaiting planning session to interpret results, update hypotheses, and re-prioritize next steps.
