@@ -31,9 +31,9 @@ _error_distribution_cache: dict[str, dict[tuple, list[int]]] = {}
 _cache_knowledge_month: tuple[int, int] | None = None
 
 # Below this, a regime stratum's 90th percentile is one or two episodes, so pool
-# the series' regimes. At 10, two 2024 EB-1 India rebound jumps (+1308d, +1339d)
-# gave a shallow 2026 dip a 1370-day "80% range".
-MIN_ERRORS_FOR_REGIME_STRATUM = 20
+# the series' regimes. At 20, old EB-2 India rebound jumps (791d, 1186d) in a
+# 31-sample stratum gave February 2027 a two-year "80% range".
+MIN_ERRORS_FOR_REGIME_STRATUM = 40
 
 
 def _get_regime(visa_class: str, country: int, action_type: str, knowledge_date: date) -> str:

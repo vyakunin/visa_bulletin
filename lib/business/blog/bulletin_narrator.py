@@ -168,7 +168,7 @@ class BulletinNarrator:
     def _compute_ci_coverage(
         self, prediction: PredictedBulletin | None, bulletin: Bulletin
     ) -> dict | None:
-        """Compute CI coverage for this month's predictions vs actuals."""
+        """Share of the scored series (PRIORITY_SERIES, Final Action) that landed inside our range."""
         if not prediction:
             return None
 
@@ -181,10 +181,13 @@ class BulletinNarrator:
         hits = 0
         widths: list[int] = []
         for cutoff in prediction.cutoffs.filter(
+            action_type="final_action",
             confidence_low__isnull=False,
             confidence_high__isnull=False,
             predicted_date__isnull=False,
         ):
+            if (cutoff.visa_class, cutoff.country) not in PRIORITY_SERIES_KEYS:
+                continue
             key = f"{cutoff.visa_class}_{cutoff.country}_{cutoff.action_type}"
             actual = actual_map.get(key)
             if not actual:

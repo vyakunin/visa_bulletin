@@ -26,7 +26,7 @@ from models.vqs import PredictedCutoff  # noqa: E402
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", default="2025-01-01")
-    ap.add_argument("--minimums", type=int, nargs="+", default=[10, 20])
+    ap.add_argument("--minimums", type=int, nargs="+", default=[20, 40])
     ap.add_argument("--action", default="final_action")
     args = ap.parse_args()
     log_context(f"Counterfactual CI coverage for regime-stratum minimum {args.minimums}")

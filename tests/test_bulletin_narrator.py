@@ -83,6 +83,9 @@ class _FakeQS:
     def __init__(self, rows):
         self._rows = rows
 
+    def all(self):
+        return self._rows
+
     def filter(self, **kwargs):
         at = kwargs.get("action_type")
         return [r for r in self._rows if at is None or r.action_type == at]
@@ -223,6 +226,55 @@ class TestSurpriseCardsPriorityGate(unittest.TestCase):
         narrator._get_previous_bulletin = lambda _d: None  # no DB
         surprises = narrator._analyze_surprises(current, prediction)
         self.assertEqual(len(surprises), len(PRIORITY_SERIES))
+
+
+class _FakeIntervalCutoff:
+    def __init__(self, visa_class, country, action_type="final_action"):
+        self.visa_class = visa_class
+        self.country = country
+        self.action_type = action_type
+        self.predicted_date = date(2024, 1, 1)
+        self.confidence_low = date(2023, 12, 1)
+        self.confidence_high = date(2024, 2, 1)
+
+
+class TestCoverageCountsOnlyScoredSeries(unittest.TestCase):
+    """The post says it scores EB-1/2/3 China, India and ROW, so its coverage counts those."""
+
+    @staticmethod
+    def _coverage(actuals, predicted):
+        prediction = type("P", (), {"cutoffs": _FakeQS(predicted)})()
+        return BulletinNarrator()._compute_ci_coverage(prediction, _FakeCurrentBulletin(actuals, date(2024, 2, 1)))
+
+    def test_series_the_post_does_not_score_are_left_out(self):
+        inside = date(2024, 1, 10)
+        outside = date(2024, 6, 1)
+        filing = _FakeCutoff("1st", 2, cutoff_date=inside)
+        filing.action_type = "filing"
+        got = self._coverage(
+            [
+                _FakeCutoff("1st", 2, cutoff_date=outside),
+                filing,
+                _FakeCutoff("4th", 1, cutoff_date=inside),
+                _FakeCutoff("F1", 1, cutoff_date=inside),
+                _FakeCutoff("1st", 4, cutoff_date=inside),
+            ],
+            [
+                _FakeIntervalCutoff("1st", 2),
+                _FakeIntervalCutoff("1st", 2, "filing"),
+                _FakeIntervalCutoff("4th", 1),
+                _FakeIntervalCutoff("F1", 1),
+                _FakeIntervalCutoff("1st", 4),
+            ],
+        )
+        self.assertEqual((got["hits"], got["total_with_ci"]), (0, 1))
+
+    def test_every_scored_series_is_counted(self):
+        got = self._coverage(
+            [_FakeCutoff(vc, c, cutoff_date=date(2024, 1, 10)) for vc, c, _ in PRIORITY_SERIES],
+            [_FakeIntervalCutoff(vc, c) for vc, c, _ in PRIORITY_SERIES],
+        )
+        self.assertEqual((got["hits"], got["total_with_ci"]), (len(PRIORITY_SERIES), len(PRIORITY_SERIES)))
 
 
 if __name__ == "__main__":

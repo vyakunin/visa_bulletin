@@ -83,13 +83,23 @@ class TestRegimeStratumMinimum(unittest.TestCase):
         _, high = self._interval()
         self.assertLess(high, self.PRED + timedelta(days=365))
 
-    def test_full_stratum_is_used_alone(self):
+    def test_thirty_one_sample_stratum_is_pooled_not_trusted(self):
+        # EB-2 India on 2026-12-31: old rebound jumps in a 31-sample stratum
+        # rendered "80% range: Mar 1, 2014 - Apr 30, 2016".
         self.dists = {
-            ("1st", 3, 1, "recovering"): list(range(0, 200, 10)),  # 20 samples, 0..190
+            ("1st", 3, 1, "recovering"): [0] * 27 + [791, 791, 791, 1186],
             ("1st", 3, 1, "advancing"): [0] * 90,
         }
         _, high = self._interval()
-        self.assertEqual(high, self.PRED + timedelta(days=180))
+        self.assertLess(high, self.PRED + timedelta(days=365))
+
+    def test_full_stratum_is_used_alone(self):
+        self.dists = {
+            ("1st", 3, 1, "recovering"): list(range(0, 400, 10)),  # 40 samples, 0..390
+            ("1st", 3, 1, "advancing"): [0] * 90,
+        }
+        _, high = self._interval()
+        self.assertEqual(high, self.PRED + timedelta(days=360))
 
 
 if __name__ == "__main__":
