@@ -9,6 +9,7 @@ setup_django_for_tests()
 import unittest
 
 from lib.business.blog.bulletin_narrator import (
+    PRIORITY_SERIES,
     BulletinNarrator,
     horizon_months_from_knowledge,
 )
@@ -206,6 +207,22 @@ class TestSurpriseCardsPriorityGate(unittest.TestCase):
         self.assertIn("2nd", categories, "priority EB-2 India miss must produce a card")
         self.assertNotIn("4th", categories, "EB-4 must NOT produce a surprise card")
         self.assertEqual(len(surprises), 1)
+
+    def test_every_priority_miss_over_the_threshold_gets_a_card(self):
+        # The post says it lists every miss over 14 days, so none may be cut off.
+        predicted = date(2024, 1, 1)
+        actual = date(2024, 3, 1)
+        current = _FakeCurrentBulletin(
+            [_FakeCutoff(vc, country, cutoff_date=actual) for vc, country, _ in PRIORITY_SERIES],
+            publication_date=date(2024, 6, 1),
+        )
+        prediction = _FakePrediction(
+            [_FakePredCutoff(vc, country, predicted) for vc, country, _ in PRIORITY_SERIES]
+        )
+        narrator = BulletinNarrator()
+        narrator._get_previous_bulletin = lambda _d: None  # no DB
+        surprises = narrator._analyze_surprises(current, prediction)
+        self.assertEqual(len(surprises), len(PRIORITY_SERIES))
 
 
 if __name__ == "__main__":

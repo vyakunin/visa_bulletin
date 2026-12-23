@@ -375,7 +375,7 @@ class BulletinNarrator:
             })
 
         surprises.sort(key=lambda x: abs(x["miss_days"]), reverse=True)
-        return surprises[:5]
+        return surprises
 
     def _build_expert_breakdown(
         self,
