@@ -35,6 +35,7 @@ py_library(
     deps = [
         "//lib/business/bulletin:prediction_urls",
         "//lib/business/bulletin:eb_series",
+        "//lib/business/bulletin:release_schedule",
         "//lib/business/vqs:accuracy_surfacing",
         "//lib/business/vqs:prediction_loader",
         "//models:bulletin",

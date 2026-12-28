@@ -11,6 +11,7 @@ from django.test import TestCase
 from lib.business.bulletin.release_schedule import (
     get_release_schedule,
     recent_live_releases,
+    release_days_phrase,
     release_odds,
 )
 from models.bulletin import Bulletin
@@ -94,6 +95,29 @@ class TestReleaseSchedule(TestCase):
         Bulletin.objects.all().delete()
         _make_unreleased(date(2026, 3, 1), _dt(2026, 2, 16))
         self.assertIsNone(get_release_schedule(today=date(2026, 3, 8)))
+
+
+class TestReleaseTimingPhrase(TestCase):
+    """The days the predictions pages quote come from the observed releases."""
+
+    def test_names_the_observed_spread_of_release_days(self):
+        _make_released(date(2026, 12, 1), date(2026, 11, 27))
+        _make_released(date(2026, 11, 1), date(2026, 10, 22))
+        _make_released(date(2026, 10, 1), date(2026, 9, 12))
+        self.assertEqual(
+            release_days_phrase(get_release_schedule(today=date(2026, 12, 1))),
+            "between the 12th and the 27th",
+        )
+
+    def test_one_observed_day_is_not_written_as_a_range(self):
+        _make_released(date(2026, 12, 1), date(2026, 11, 16))
+        self.assertEqual(
+            release_days_phrase(get_release_schedule(today=date(2026, 12, 1))),
+            "around the 16th",
+        )
+
+    def test_none_without_history(self):
+        self.assertIsNone(release_days_phrase(None))
 
 
 class TestNextBulletinView(TestCase):

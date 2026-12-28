@@ -14,6 +14,7 @@ from tests.django_setup import setup_django_for_tests
 
 setup_django_for_tests()
 
+from django.core.cache import cache
 from django.test import TestCase
 
 from models.bulletin import Bulletin
@@ -360,6 +361,19 @@ class TestPredictionMonthForecast(TestCase):
             body,
         )
         self.assertNotIn('<a href=\\"', body)  # JSON-LD answers stay link-free
+
+    def test_release_timing_comes_from_observed_releases(self):
+        cache.clear()  # the forecast page is page-cached across tests
+        latest = Bulletin.objects.order_by("-publication_date").first()
+        Bulletin.objects.filter(pk=latest.pk).update(released_on=date(2026, 5, 22))
+        Bulletin.objects.create(publication_date=date(2026, 5, 1), released_on=date(2026, 4, 14))
+        body = self.client.get("/predictions/july-2026/").content.decode()
+        self.assertIn(
+            '<a href="/when-is-the-next-visa-bulletin/">between the 14th and the 22nd</a>', body
+        )
+        self.assertIn("between the 14th and the 22nd of the preceding month", body)  # JSON-LD
+        self.assertNotIn("second or third week", body)
+        self.assertNotIn("published mid-month", body)
 
     def test_faqpage_schema_present(self):
         body = self.client.get("/predictions/july-2026/").content.decode()

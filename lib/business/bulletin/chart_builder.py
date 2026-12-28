@@ -31,7 +31,7 @@ VISA_CLASS_COLORS = [
 
 def build_multi_class_chart_with_projections(
     visa_class_data: list[dict],
-    submission_date: date,
+    submission_date: date | None,
     country: str,
     category_label: str,
     vqs_predictions: dict | None = None,
@@ -42,7 +42,7 @@ def build_multi_class_chart_with_projections(
 
     Args:
         visa_class_data: List of dicts with visa_class, dates, cutoff_dates, projection, bulletin_urls
-        submission_date: User's application submission date
+        submission_date: The reader's priority date; None draws no priority-date line
         country: Country code (e.g., 'china', 'all')
         category_label: Category display name (e.g., 'Family-Sponsored')
         vqs_predictions: Optional dict of {visa_class_label: {trajectory: [...], maturity_month: ...}}
@@ -81,9 +81,7 @@ def build_multi_class_chart_with_projections(
             }
         )
 
-    # Add priority date line
-    priority_date_trace_idx = current_trace_idx
-    if visa_class_data:
+    if visa_class_data and submission_date is not None:
         _add_priority_date_line(
             fig, visa_class_data, submission_date, max_projection_date
         )
@@ -94,8 +92,6 @@ def build_multi_class_chart_with_projections(
     return {
         "chart_json": fig.to_json(),
         "trace_info": trace_info,
-        "priority_date_trace_idx": priority_date_trace_idx,
-        "submission_date_formatted": submission_date.strftime("%b %d, %Y"),
         "chart_height_px": DASHBOARD_CHART_HEIGHT_PX,
     }
 
@@ -104,7 +100,7 @@ def _add_visa_class_traces(
     fig: go.Figure,
     data: dict,
     color: str,
-    submission_date: date,
+    submission_date: date | None,
     current_idx: int,
     vqs_pred: dict | None = None,
 ) -> tuple[list[int], date | None, int]:
@@ -154,7 +150,9 @@ def _add_visa_class_traces(
     valid_cutoffs = [c for c in cutoff_dates if c is not None]
     current_cutoff = valid_cutoffs[-1] if valid_cutoffs else None
     already_current = latest_is_current or (
-        current_cutoff is not None and current_cutoff >= submission_date
+        submission_date is not None
+        and current_cutoff is not None
+        and current_cutoff >= submission_date
     )
 
     if vqs_pred and vqs_pred.get("trajectory") and dates and not already_current:
@@ -177,7 +175,7 @@ def _add_visa_class_traces(
             vqs_y = [c for _, c in anchor_points] + [c for _, c in future_steps]
 
             # Cap final y at submission_date so the line reaches but doesn't overshoot
-            if vqs_y[-1] > submission_date:
+            if submission_date is not None and vqs_y[-1] > submission_date:
                 vqs_y[-1] = submission_date
 
             fig.add_trace(

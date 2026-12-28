@@ -22,6 +22,10 @@ from lib.business.bulletin.prediction_urls import (
     forecast_url_for,
     prediction_canonical_path,
 )
+from lib.business.bulletin.release_schedule import (
+    get_release_schedule,
+    release_days_phrase,
+)
 from lib.business.vqs.prediction_loader import (
     PredictionResult,
     get_all_predictions_for_month,
@@ -97,6 +101,7 @@ def _detail_faq(
     class_display: dict,
     month_label: str,
     next_month_label: str | None,
+    release_days: str | None,
 ) -> list[dict]:
     """Post-drop FAQ for the accuracy-archive page, built ENTIRELY from the
     month's ACTUAL published cutoffs (the same `matrix` the table renders).
@@ -199,15 +204,24 @@ def _detail_faq(
     # When is the next bulletin out? Only meaningful on the freshest published
     # month (the page that inherits live "next bulletin" intent).
     if next_month_label:
+        release_a = (
+            "The U.S. Department of State does not announce release dates in advance."
+        )
+        if release_days:
+            release_a += (
+                f" Recent bulletins came out {release_days} of the preceding month, so "
+                f"the {next_month_label} Visa Bulletin is expected {release_days} of "
+                f"{month_label}."
+            )
+        else:
+            release_a += (
+                f" Each bulletin comes out during the preceding month, so the "
+                f"{next_month_label} Visa Bulletin is expected in {month_label}."
+            )
         faq.append(
             {
                 "q": f"When is the {next_month_label} Visa Bulletin expected?",
-                "a": (
-                    f"The U.S. Department of State typically publishes each Visa "
-                    f"Bulletin in the second or third week of the preceding month, so "
-                    f"the {next_month_label} Visa Bulletin is generally released in "
-                    f"the second half of {month_label}."
-                ),
+                "a": release_a,
             }
         )
 
@@ -745,8 +759,11 @@ def prediction_detail(
     next_month_label = (
         _add_months(target_date, 1).strftime("%B %Y") if is_latest_published else None
     )
+    release_days = (
+        release_days_phrase(get_release_schedule()) if is_latest_published else None
+    )
     detail_faq = _detail_faq(
-        matrix, category, class_display, month_label, next_month_label
+        matrix, category, class_display, month_label, next_month_label, release_days
     )
     structured_data = _detail_structured_data(
         detail_faq, canonical_url, category_label, month_label, actual_bulletin
@@ -835,6 +852,7 @@ def prediction_detail(
         "upcoming_forecast_url": upcoming_forecast_url,
         "upcoming_forecast_label": upcoming_forecast_label,
         "is_latest_month": is_latest_month,
+        "release_days": release_days,
     }
     return render(request, "vqs/prediction_detail.html", context)
 

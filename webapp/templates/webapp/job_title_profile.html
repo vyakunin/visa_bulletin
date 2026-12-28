@@ -384,7 +384,7 @@
             {% include "webapp/_i129_demographic_pay.html" with scope_label="the H-1B cap lottery as a whole" sitewide=True %}
 
             <!-- F. Related Job Titles -->
-            {% if related.all_titles|length > 0 %}
+            {% if related.all_titles|length > 1 %}
             <div class="card mb-4">
                 <div class="card-header">
                     <h5 class="mb-0">Related Roles & Career Progression</h5>
@@ -408,9 +408,7 @@
                                 {% for title in related.all_titles %}
                                 <tr>
                                     <td>
-                                        <a href="{% url 'job_title_profile' slug=cluster.slug %}" class="text-decoration-none">
-                                            <strong>{{ title.title }}</strong>
-                                        </a>
+                                        <strong>{{ title.title }}</strong>
                                     </td>
                                     <td>
                                         {% if title.experience_level %}

@@ -35,6 +35,10 @@ from django.utils.safestring import mark_safe
 from django_config.cache_utils import cache_page_skip_bots
 from lib.business.bulletin.eb_series import EB_SHORT_LABELS, series_key_for_label
 from lib.business.bulletin.prediction_urls import MONTH_SLUGS
+from lib.business.bulletin.release_schedule import (
+    get_release_schedule,
+    release_days_phrase,
+)
 from lib.business.vqs.october_reset import floor_for_target
 from models.bulletin import Bulletin
 from models.enums.country import Country
@@ -434,24 +438,28 @@ _EB2_INDIA_URL = "/priority-date/eb2/india/"
 _EB2_SUBJECT = "the EB-2 India Final Action Date"
 
 
-def _faq(month_label: str, cards: list[dict]) -> list[dict]:
+def _faq(month_label: str, cards: list[dict], release_days: str | None) -> list[dict]:
     """FAQ items. `a` is plain text (FAQPage JSON-LD); `a_html` adds inline links
     for the visible page."""
     india_eb2 = next((c for c in cards if c["label"] == "EB-2 India"), None)
     release_a = (
-        f"The U.S. Department of State publishes each Visa Bulletin in the middle "
-        f"of the prior month — so the {month_label} bulletin is typically released "
-        f"in the second or third week of the preceding month. This page is updated "
-        f"with our model's forecast until the official numbers are published."
+        f"The U.S. Department of State publishes the {month_label} Visa Bulletin "
+        f"during the preceding month and does not announce the day in advance. "
+        + (
+            f"Recent bulletins came out {release_days} of the preceding month. "
+            if release_days
+            else ""
+        )
+        + "This page shows our model's forecast until the official numbers are published."
     )
     faq = [
         {
             "q": f"When does the {month_label} Visa Bulletin come out?",
             "a": release_a,
             "a_html": release_a.replace(
-                "typically released in the second or third week of the preceding month",
-                f'typically released in the <a href="{_NEXT_BULLETIN_URL}">second or '
-                f"third week of the preceding month</a>",
+                release_days or "does not announce the day in advance",
+                f'<a href="{_NEXT_BULLETIN_URL}">'
+                f'{release_days or "does not announce the day in advance"}</a>',
             ),
         },
     ]
@@ -612,7 +620,7 @@ def _forecast_page(request, slug: str, target: date) -> HttpResponse:
     cards = _headline_cards(stored, actuals, target)
     eb_grid = _build_grid(_EB_CLASSES, stored, actuals, target)
     fs_grid = _build_grid(fs_class_map, stored, actuals, target)
-    faq = _faq(month_label, cards)
+    faq = _faq(month_label, cards, release_days_phrase(get_release_schedule()))
 
     canonical_url = request.build_absolute_uri(request.path)
     page_title = f"{month_label} Visa Bulletin Predictions — Forecast"

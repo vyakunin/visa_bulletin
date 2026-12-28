@@ -4,6 +4,7 @@ from tests.django_setup import setup_django_for_tests
 
 setup_django_for_tests()
 
+import json
 from datetime import datetime
 
 from django.core.cache import cache
@@ -105,6 +106,15 @@ class EmployerProfileViewTest(TestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 404)
+
+    def test_state_charts_draw_no_bar_for_a_blank_state(self):
+        """PERM rows on the revised form carry worksite_state=''."""
+        SalaryRecord.objects.filter(case_number__in=["TEST-8", "TEST-9"]).update(worksite_state="")
+        url = reverse("employer_profile", kwargs={"slug": "test-company-llc"})
+        context = self.client.get(url).context
+        for chart in ("state_filings", "state_median_salary"):
+            states = json.loads(context["chart_data"][chart])["data"][0]["x"]
+            self.assertEqual(sorted(states), ["CA", "NY"], chart)
 
     def test_statistics_accuracy(self):
         """Test that approval rate and median salary computed correctly"""

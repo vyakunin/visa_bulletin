@@ -658,12 +658,11 @@ def dashboard_view(request, category=None, country=None):
     action_type = request.GET.get("action_type", ActionType.FILING.value)
     submission_date_raw = request.GET.get("submission_date", "").strip()
     submission_date = _parse_submission_date(submission_date_raw) if submission_date_raw else None
-    # Use today as fallback only for chart/non-maturity purposes
-    submission_date_for_chart = submission_date or date.today()
+    submission_date_or_today = submission_date or date.today()
 
     # Get aggregated visa class data
     visa_class_data, has_data = get_aggregated_visa_class_data(
-        category, country, action_type, submission_date_for_chart
+        category, country, action_type, submission_date_or_today
     )
 
     # Build chart (VQS predictions computed below — two-pass: fetch VQS first, then chart)
@@ -748,7 +747,7 @@ def dashboard_view(request, category=None, country=None):
             # be a no-op; skip its extra aggregation.
             if is_filing and submission_date:
                 counterpart_visa_class_data, counterpart_has_data = get_aggregated_visa_class_data(
-                    category, country, counterpart_action_type, submission_date_for_chart
+                    category, country, counterpart_action_type, submission_date_or_today
                 )
                 if counterpart_has_data:
                     counterpart_rows = _build_unified_prediction_rows(
@@ -789,7 +788,7 @@ def dashboard_view(request, category=None, country=None):
         )
         chart_data = build_multi_class_chart_with_projections(
             visa_class_data,
-            submission_date_for_chart,
+            submission_date,
             country,
             cat_label,
             vqs_predictions=vqs_predictions,

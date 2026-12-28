@@ -572,6 +572,15 @@ class TestJobTitleProfileView(TestCase):
             total_filings=1,
             avg_salary=None,
         )
+        # The card renders only when the cluster holds a second title.
+        JobTitle.objects.create(
+            title_normalized="nullavg render test",
+            experience_level="senior",
+            title="Senior Nullavg Render Test",
+            canonical_cluster=cluster,
+            total_filings=1,
+            avg_salary=Decimal("100000.00"),
+        )
 
         client = Client()
         response = client.get(
@@ -580,9 +589,36 @@ class TestJobTitleProfileView(TestCase):
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
         # The Related Roles cell for the NULL-avg title shows an em-dash.
-        self.assertIn("&mdash;", html)
+        self.assertIn('<span class="text-muted">&mdash;</span></td>', html)
         # And never a bare "$" immediately closing the cell.
         self.assertNotIn("$</td>", html)
+
+
+    def _profile_html_with_titles(self, levels: list[str]) -> str:
+        cluster = JobTitleCluster.objects.create(
+            slug="patent-agent-test", canonical_title="Patent Agent Test", total_filings=len(levels)
+        )
+        for level in levels:
+            JobTitle.objects.create(
+                title_normalized="patent agent test",
+                experience_level=level,
+                title="Patent Agent Test",
+                canonical_cluster=cluster,
+                total_filings=1,
+            )
+        response = Client().get(reverse("job_title_profile", kwargs={"slug": cluster.slug}))
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_related_roles_hidden_when_the_page_is_its_only_entry(self):
+        self.assertNotIn("Related Roles", self._profile_html_with_titles([""]))
+
+    def test_related_roles_listed_without_links_back_to_the_same_page(self):
+        html = self._profile_html_with_titles(["", "senior"])
+        card = html[html.index("Related Roles"):]
+        card = card[:card.index("</table>")]
+        self.assertEqual(card.count("<strong>Patent Agent Test</strong>"), 2)
+        self.assertNotIn("<a ", card)
 
 
 @override_settings(

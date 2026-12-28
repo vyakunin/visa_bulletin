@@ -16,6 +16,7 @@ from tests.django_setup import setup_django_for_tests
 
 setup_django_for_tests()
 
+from datetime import date
 from unittest.mock import patch
 
 from django.core.cache import cache
@@ -55,3 +56,27 @@ class DashboardContentDepthTest(TestCase):
         """The added sections are H2/H3 — must not reintroduce a second H1."""
         html = self._get_india_eb()
         self.assertEqual(html.count("<h1"), 1, "dashboard must still have exactly one <h1>")
+
+    def _chart_call_and_html(self, **params):
+        with patch(f"{V}.get_aggregated_visa_class_data", return_value=([{"visa_class_label": "EB-2"}], True)), \
+             patch(f"{V}._build_unified_prediction_rows", return_value=[{"label": "EB-2"}]), \
+             patch(f"{V}.build_multi_class_chart_with_projections", return_value={"trace_info": []}) as build, \
+             patch(f"{V}._get_vqs_predictions", return_value={}):
+            html = self.client.get("/", params).content.decode()
+        return build.call_args.args[1], html
+
+    def test_chart_shows_a_priority_date_only_when_one_was_entered(self):
+        chart_date, html = self._chart_call_and_html()
+        self.assertIsNone(chart_date)
+        self.assertNotIn('id="priority-date-toggle"', html)
+
+        chart_date, html = self._chart_call_and_html(submission_date="2015-05-01")
+        self.assertEqual(chart_date, date(2015, 5, 1))
+        self.assertIn('id="priority-date-toggle"', html)
+
+    def test_axis_range_skips_the_last_trace_only_when_it_is_the_priority_date_line(self):
+        """The range helper leaves the last trace out. With no line drawn, that is a real series."""
+        _, html = self._chart_call_and_html()
+        self.assertIn("i < data.length; i++", html)
+        _, html = self._chart_call_and_html(submission_date="2015-05-01")
+        self.assertIn("i < data.length - 1; i++", html)

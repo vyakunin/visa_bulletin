@@ -292,6 +292,42 @@ class TestMultiClassChartBuilder(unittest.TestCase):
         self.assertTrue(result["trace_info"][0]["color"].startswith("#"))
 
 
+class TestChartWithoutPriorityDate(unittest.TestCase):
+    """A reader who entered no priority date gets the cutoffs and the forecast, and no line of their own."""
+
+    def _chart(self, submission_date):
+        data = {
+            "visa_class": "EB2",
+            "dates": [date(2026, 11, 1), date(2026, 12, 1)],
+            "cutoff_dates": [date(2014, 1, 1), date(2014, 3, 1)],
+        }
+        trajectory = [(date(2027, 1, 1), date(2014, 6, 1)), (date(2028, 12, 1), date(2016, 1, 1))]
+        result = build_multi_class_chart_with_projections(
+            [data], submission_date, "india", "Employment-Based",
+            vqs_predictions={"EB2": {"trajectory": trajectory, "maturity_month": None}},
+        )
+        return json.loads(result["chart_json"])["data"]
+
+    def test_no_priority_date_line(self):
+        names = [t["name"] for t in self._chart(None)]
+        self.assertFalse([n for n in names if n.startswith("Your Priority Date")], names)
+
+    def test_axis_stops_at_the_cutoffs_and_forecast(self):
+        """A line at today's date would stretch the y-axis a decade above every cutoff."""
+        self.assertEqual(max(y for t in self._chart(None) for y in t["y"]), "2016-01-01")
+
+    def test_forecast_line_is_still_drawn(self):
+        forecast = next(t for t in self._chart(None) if t["name"] == "EB2 (Queue Model)")
+        self.assertEqual(forecast["y"], ["2014-03-01", "2014-06-01", "2016-01-01"])
+
+    def test_entered_date_draws_the_line_and_caps_the_forecast(self):
+        traces = self._chart(date(2015, 5, 1))
+        line = next(t for t in traces if t["name"] == "Your Priority Date: May 01, 2015")
+        self.assertEqual(line["y"], ["2015-05-01", "2015-05-01"])
+        forecast = next(t for t in traces if t["name"] == "EB2 (Queue Model)")
+        self.assertEqual(forecast["y"][-1], "2015-05-01")
+
+
 class TestHorizonForecastMarkers(unittest.TestCase):
     """The chart plots the table's 6- and 12-month cells, so the two show one forecast."""
 

@@ -129,6 +129,27 @@ class PredictionDetailStructuredDataTest(TestCase):
         questions = " ".join(q["name"] for q in faq["mainEntity"])
         self.assertIn("When is the September 2026 Visa Bulletin expected?", questions)
 
+    def test_release_timing_comes_from_observed_releases(self):
+        """The FAQ and the banner above it quote one release window, the observed one."""
+        for bulletin, released in ((self.prev, date(2026, 6, 12)), (self.target, date(2026, 7, 27))):
+            Bulletin.objects.filter(pk=bulletin.pk).update(released_on=released)
+        html = self._get().content.decode()
+        faq = next(n for n in self._graph(html) if n.get("@type") == "FAQPage")
+        answer = next(
+            q["acceptedAnswer"]["text"] for q in faq["mainEntity"]
+            if q["name"] == "When is the September 2026 Visa Bulletin expected?"
+        )
+        self.assertIn("expected between the 12th and the 27th of August 2026", answer)
+        self.assertIn("in August, usually between the 12th and the 27th", html)
+        self.assertNotIn("second or third week", html)
+        self.assertNotIn("second half of August", html)
+
+    def test_release_timing_without_history_names_no_days(self):
+        html = self._get().content.decode()
+        self.assertIn("When is the September 2026 Visa Bulletin expected?", html)
+        self.assertNotIn("second or third week", html)
+        self.assertNotIn("between the", html)
+
     def test_visible_faq_mirrors_jsonld(self):
         html = self._get().content.decode()
         graph = self._graph(html)

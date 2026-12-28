@@ -33,6 +33,7 @@ py_library(
     visibility = ["//visibility:public"],
     deps = [
         "//models:bulletin",
+        requirement("Django"),
         requirement("python-dateutil"),
     ],
 )

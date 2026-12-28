@@ -215,3 +215,7 @@ class TestStateProgramShares(TestCase):
         body = self.client.get("/salaries/by-state/oh/").content.decode()
         shares = re.findall(r'<td class="text-end">\s*([\d.]+)%\s*</td>', body)
         self.assertEqual(shares, ["89.5", "10.5"])
+
+    def test_menu_marks_salaries_active(self):
+        body = self.client.get("/salaries/by-state/oh/").content.decode()
+        self.assertRegex(body, r'<a class="nav-link active" href="/salaries/">')

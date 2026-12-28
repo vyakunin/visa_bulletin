@@ -174,7 +174,8 @@ def _compute_employer_stats(records, slug: str, start_year: int) -> dict:
 
     t0 = time.perf_counter()
     state_dist = list(
-        records.values("worksite_state")
+        records.exclude(worksite_state="")
+        .values("worksite_state")
         .annotate(count=Count("id"), median_salary=Median("wage_annual"))
         .order_by("-count")[:15]
     )

@@ -803,7 +803,7 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link {% if request.path == '/salaries/' %}active{% endif %}" href="{% url 'salary_search' %}">
+                    <a class="nav-link {% if '/salaries' in request.path %}active{% endif %}" href="{% url 'salary_search' %}">
                         <i class="bi bi-currency-dollar"></i> Salaries
                     </a>
                 </li>

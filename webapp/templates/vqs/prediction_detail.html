@@ -36,7 +36,7 @@
         <span>
             <i class="bi bi-graph-up-arrow"></i>
             <strong>{{ upcoming_forecast_label }} predictions are up.</strong>
-            <span class="d-none d-md-inline">The State Department publishes the {{ upcoming_forecast_label }} Visa Bulletin in the second half of {{ target_month|date:"F" }} — our forecast for it is already live.</span>
+            <span class="d-none d-md-inline">The State Department publishes the {{ upcoming_forecast_label }} Visa Bulletin in {{ target_month|date:"F" }}{% if release_days %}, usually {{ release_days }}{% endif %} — our forecast for it is already live.</span>
         </span>
         <a href="{{ upcoming_forecast_url }}" class="btn btn-sm btn-primary">
             See the {{ upcoming_forecast_label }} forecast <i class="bi bi-arrow-right"></i>

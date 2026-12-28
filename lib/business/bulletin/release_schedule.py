@@ -24,6 +24,7 @@ from datetime import date, timedelta
 from statistics import median
 
 from dateutil.relativedelta import relativedelta
+from django.contrib.humanize.templatetags.humanize import ordinal
 
 from models.bulletin import Bulletin
 
@@ -182,6 +183,20 @@ def get_release_schedule(today: date | None = None) -> ReleaseSchedule | None:
         typical_release_dom=typical_dom,
         recent_history=history,
     )
+
+
+def release_days_phrase(schedule: ReleaseSchedule | None) -> str | None:
+    """The days of the month recent bulletins came out on: "between the 12th and the 29th".
+
+    None when no release has been observed.
+    """
+    if schedule is None:
+        return None
+    days = [r.released_on.day for r in schedule.recent_history]
+    first, last = min(days), max(days)
+    if first == last:
+        return f"around the {ordinal(first)}"
+    return f"between the {ordinal(first)} and the {ordinal(last)}"
 
 
 def release_odds(
