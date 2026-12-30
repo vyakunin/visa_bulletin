@@ -316,6 +316,9 @@ never clears in a tab with automation attached, so each run loads the index in a
 tab first (DevTools HTTP `/json/new`, nothing attached); that leaves a `cf_clearance`
 cookie, and Playwright attaches after it. Never clear cookies there. Exit 2 if the wall isn't
 passed / CDP is down.
+The challenge can also show an interactive "Verify you are human" checkbox, which never
+clears by itself: runs then fail with `title='Just a moment...'` while Chrome is healthy. A
+person ticks it in the debug Chrome (the "Debug Chrome" icon on the minipc desktop).
 ```bash
 uv run --with playwright --with python-dateutil \
   python scripts/fetch_bulletin_via_browser.py --cache-dir /tmp/bulletin_html_cache
