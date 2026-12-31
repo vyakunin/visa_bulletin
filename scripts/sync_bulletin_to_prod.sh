@@ -24,7 +24,8 @@
 #   * A SINGLE failed run is normal — the challenge intermittently doesn't
 #     settle (~1 in 6 observed) and the next run recovers. So failures alert only
 #     after ALERT_AFTER consecutive misses (default 3 = 90min at */30), via
-#     notify_chat inject -> the agent investigates.
+#     notify_chat inject -> the agent investigates. A streak that goes on re-alerts at
+#     each doubling, then every ALERT_REPEAT_EVERY misses (default 48 = daily).
 #   * Recovery after an alerting streak sends a passive all-clear.
 #   * A WEDGED debug Chrome (CDP answers HTTP, ws connects, then connect_over_cdp
 #     hangs) self-heals in two steps, because connect_over_cdp attaches to EVERY
@@ -62,6 +63,7 @@ RELEASE_BRACKETS_FILE="$STATE_DIR/release_brackets.json"
 # the live bot (see tests/test_sync_bulletin_alerting.sh).
 NOTIFY="${BULLETIN_SYNC_NOTIFY:-$HOME/cursor_projects/vyakunin-config/scripts/notify_chat.py}"
 ALERT_AFTER="${BULLETIN_SYNC_ALERT_AFTER:-3}"
+ALERT_REPEAT_EVERY="${BULLETIN_SYNC_ALERT_REPEAT_EVERY:-48}"
 MONTHS_ARG=()
 [ "${1:-}" = "--months" ] && MONTHS_ARG=(--months "$2")
 # Mirrors fetch_bulletin_via_browser.py --cdp. Set BULLETIN_FETCH_CDP to point at a
@@ -127,14 +129,23 @@ alert() {
 
 read_streak() { cat "$FAIL_STREAK_FILE" 2>/dev/null || echo 0; }
 
-# Record a failed fetch; alert once the streak crosses ALERT_AFTER.
+# True at ALERT_AFTER and each doubling below ALERT_REPEAT_EVERY, then at its multiples.
+# Each alert wakes an agent, and a long streak usually waits on a person.
+streak_alert_due() {
+  local streak="$1" mark="$ALERT_AFTER"
+  [ $((streak % ALERT_REPEAT_EVERY)) -eq 0 ] && return 0
+  while [ "$mark" -lt "$streak" ]; do mark=$((mark * 2)); done
+  [ "$mark" -eq "$streak" ] && [ "$streak" -lt "$ALERT_REPEAT_EVERY" ]
+}
+
+# Record a failed fetch; alert once the streak crosses ALERT_AFTER, then back off.
 fail_fetch() {
   local detail="$1"
   local streak
   streak=$(( $(read_streak) + 1 ))
   echo "$streak" > "$FAIL_STREAK_FILE"
   log "ERROR: index fetch failed (streak=$streak): $detail"
-  if [ "$streak" -ge "$ALERT_AFTER" ]; then
+  if [ "$streak" -ge "$ALERT_AFTER" ] && streak_alert_due "$streak"; then
     local last_ok
     last_ok="$(cat "$LAST_SUCCESS_FILE" 2>/dev/null || echo 'never')"
     alert inject "bulletin-sync:fetch-fail" 60 \

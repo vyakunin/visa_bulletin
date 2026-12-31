@@ -217,6 +217,18 @@ def test_transient_fetch_failure_does_not_alert_immediately() -> None:
     )
 
 
+def test_long_fetch_failure_streak_backs_off_to_daily() -> None:
+    """A streak re-alerts at each doubling, then once a day, and never goes silent."""
+    fn = re.search(r"^streak_alert_due\(\) \{.*?^\}", _sync_src(), re.S | re.M).group(0)
+    script = (
+        f"set -u\nALERT_AFTER=3\nALERT_REPEAT_EVERY=48\n{fn}\n"
+        'for s in $(seq 3 200); do if streak_alert_due "$s"; then echo "$s"; fi; done\n'
+    )
+    out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
+    assert out.stdout.split() == ["3", "6", "12", "24", "48", "96", "144", "192"], out.stderr
+    assert 'streak_alert_due "$streak"' in _sync_src(), "fail_fetch() does not use the back-off"
+
+
 def test_hard_failures_alert_immediately() -> None:
     """Never-transient failures bypass the streak gate.
 
